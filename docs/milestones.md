@@ -19,31 +19,54 @@ cities (17 each), spread over 5 city/date/hour prefixes. Example object:
 The offline pytest suite passed (6 tests). Each poll returned a single record, so each object
 contained one row; the consumer groups larger batches by city and observation hour.
 
-## 2. Same code on real S3 — AWS planned, NOT STARTED
+## 2. Same code on real S3 — DONE (verified)
 
-- [ ] Create an AWS account (free tier) and set a billing alarm **before** creating resources.
-- [ ] Create a least-privilege IAM user with access limited to the single `weather-raw` bucket.
-- [ ] Switch `S3_ENDPOINT_URL` off (empty) and provide real credentials via environment
-      variables — **do not commit credentials**.
-- [ ] Verify that the same `storage.py` writes partitioned JSONL to S3.
+- [x] Use the existing bucket `ahmed-weather-raw-2026` in region `eu-north-1`; no bucket was
+      created by the pipeline. The consumer only calls `put_object`.
+- [x] Keep credentials in the gitignored `.env`; `.env.example` contains placeholders only.
+      No credential value was printed, logged or committed.
+- [x] Confirm configuration: an empty `S3_ENDPOINT_URL` makes `storage.make_client()` use the
+      default AWS S3 endpoint; `S3_BUCKET` and `S3_REGION` come from the environment. The code
+      needed no change for this — the existing settings already behaved this way.
+- [x] Fix the local `.env` region from `us-east-1` to `eu-north-1` to match the real bucket.
+- [x] Run with Kafka only from Docker (`docker compose up -d kafka`), no MinIO, with
+      `POLL_INTERVAL_SECONDS=30` for ~3 minutes, then stop the processes and `docker compose down`.
+- [x] Verify via boto3 using `settings.load_settings()` and `storage.make_client()`.
+- [x] Update README and this document with the real result.
 
-Nothing here has been done. No AWS account or resource was used for milestone 1.
+**AWS verification result:** bucket `ahmed-weather-raw-2026`, region `eu-north-1`, default AWS
+S3 endpoint (no custom endpoint). The run produced **30 objects / 30 rows** under `weather/` —
+six observations for each of the five cities (`Alexandria`, `Aswan`, `Cairo`, `Giza`,
+`Hurghada`), all under `date=2026-11-26/hour=19/`. Example object:
+`weather/city=Alexandria/date=2026-11-26/hour=19/20261126T190610881617Z.jsonl`.
+Each object contained one row. The ~3-minute run had six producer cycles at a 30-second
+interval. Transient Kafka startup messages (`Topic weather.raw not found in cluster metadata`,
+`NotCoordinatorError`) resolved once the topic was created; there were no S3 write failures and
+no dead-lettered messages.
 
-## 3. Glue crawler and Data Catalog table — AWS planned, NOT STARTED
+**Cost safety:** keep the poll interval low (30 during verification, 60 by default), use a
+least-privilege IAM user scoped to the single bucket, set a billing budget/alarm before creating
+resources, do not start the MinIO services for the AWS run, and stop the producer/consumer and
+run `docker compose down` when the pipeline is not in use.
 
-- [ ] Point a crawler at `s3://weather-raw/weather/`.
+## 3. Glue crawler and Data Catalog table — NOT STARTED
+
+- [ ] Point a crawler at `s3://ahmed-weather-raw-2026/weather/`.
 - [ ] Confirm the Hive-style partitions are discovered as `city`, `date`, `hour`.
 - [ ] Create/verify the Data Catalog table and its schema.
 
-`docs/athena_queries.sql` will be added at milestone 4, not before.
+No Glue or Data Catalog resource has been created or verified. `docs/athena_queries.sql` will be
+added at milestone 4, not before.
 
-## 4. Athena query — AWS planned, NOT STARTED
+## 4. Athena query — NOT STARTED
 
 - [ ] Query average temperature per city per day, e.g. select `city`, `date`,
       `avg(temperature_c)` and group by them, once the Glue table exists.
 - [ ] Store the verified query in `docs/athena_queries.sql`.
 
+No Athena query has been run.
+
 ## 5. Optional Terraform and scheduling — NOT STARTED
 
-- [ ] Terraform for bucket, IAM and crawler (only after milestones 2-4 are verified).
+- [ ] Terraform for bucket, IAM and crawler (only after milestones 3 and 4 are verified).
 - [ ] Scheduler (e.g. EventBridge or a container scheduler) for long-running pipelines.
