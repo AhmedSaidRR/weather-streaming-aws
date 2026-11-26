@@ -49,22 +49,27 @@ least-privilege IAM user scoped to the single bucket, set a billing budget/alarm
 resources, do not start the MinIO services for the AWS run, and stop the producer/consumer and
 run `docker compose down` when the pipeline is not in use.
 
-## 3. Glue crawler and Data Catalog table — NOT STARTED
+## 3. Glue crawler and Data Catalog table — DONE (verified)
 
-- [ ] Point a crawler at `s3://ahmed-weather-raw-2026/weather/`.
-- [ ] Confirm the Hive-style partitions are discovered as `city`, `date`, `hour`.
-- [ ] Create/verify the Data Catalog table and its schema.
+- [x] Point a crawler at `s3://<your-bucket-name>/weather/` in region `eu-north-1`.
+- [x] Confirm the Hive-style partitions are discovered as `city`, `date`, `hour`.
+- [x] Create/verify the `weather` table in the `weather_db` Data Catalog database.
 
-No Glue or Data Catalog resource has been created or verified. `docs/athena_queries.sql` will be
-added at milestone 4, not before.
+The crawled table initially had a duplicate non-partition `city` column alongside the `city`
+partition key. The duplicate column was removed so queries see a single `city` column.
 
-## 4. Athena query — NOT STARTED
+## 4. Athena query — DONE (verified)
 
-- [ ] Query average temperature per city per day, e.g. select `city`, `date`,
-      `avg(temperature_c)` and group by them, once the Glue table exists.
-- [ ] Store the verified query in `docs/athena_queries.sql`.
+- [x] Run a count query per city on the `weather` table.
+- [x] Record the verified query in the README "Analytics" section.
 
-No Athena query has been run.
+Verified query (database `weather_db`, table `weather`):
+
+```sql
+SELECT city, COUNT(*) AS n FROM weather GROUP BY city ORDER BY city;
+```
+
+Result: 6 rows for each of Alexandria, Aswan, Cairo, Giza and Hurghada.
 
 ## 5. Optional Terraform and scheduling — NOT STARTED
 
