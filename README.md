@@ -20,6 +20,17 @@ and ingestion time (UTC ISO-8601). The bucket must already exist; the consumer o
 
 ## Architecture
 
+```mermaid
+flowchart LR
+    A[Open-Meteo API] --> B[Python producer]
+    B --> C[Kafka]
+    C --> D[Python consumer]
+    D --> E[S3 partitioned JSONL]
+    E --> F[Glue Crawler]
+    F --> G[Data Catalog]
+    G --> H[Athena]
+```
+
 - **Python 3.10+** — producer, consumer and a boto3 storage client in `src/weather_pipeline/`;
   all configuration comes from environment variables.
 - **Docker Compose** — single-node Kafka broker; MinIO is available for a local S3 replacement.
@@ -70,11 +81,30 @@ Result — 6 rows for each city:
 | Giza       | 6 |
 | Hurghada   | 6 |
 
+A second verified query on database `weather_db`, table `weather`:
+
+```sql
+SELECT city, ROUND(AVG(temperature_c),1) AS avg_temp_c, ROUND(MAX(wind_kmh),1) AS max_wind_kmh, ROUND(AVG(humidity_pct),0) AS avg_humidity FROM weather GROUP BY city ORDER BY avg_temp_c DESC;
+```
+
+Result — from 30 records (a short sample run):
+
+| city       | avg_temp_c | max_wind_kmh | avg_humidity |
+|------------|------------|--------------|--------------|
+| Aswan      | 26.3 | 18.7 | 31 |
+| Hurghada   | 22.8 | 16.5 | 60 |
+| Cairo      | 19.0 | 7.1  | 70 |
+| Giza       | 19.0 | 7.1  | 70 |
+| Alexandria | 18.5 | 4.9  | 70 |
+
 The Glue-crawled table initially had a duplicate `city` column in addition to the partition key.
 Because `city` is already a partition key, the duplicate non-partition `city` column was removed
 from the table schema so that queries see a single `city` column.
 
-## Scope
+## Next steps
 
-This is a small portfolio pipeline: single-node Kafka, no TLS or monitoring, and at-least-once
-delivery (a failed write can cause a batch to be reprocessed after a restart).
+Ideas for extending this portfolio project (not yet implemented):
+
+- Convert the stored JSONL files to Parquet for cheaper Athena scans.
+- Define the infrastructure as code.
+- Run the pipeline on a schedule.
