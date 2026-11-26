@@ -1,0 +1,16 @@
+cities:
+  - name: Cairo
+    latitude: 30.0444
+    longitude: 31.2357
+  - name: Alexandria
+    latitude: 31.2001
+    longitude: 29.9187
+  - name: Giza
+    latitude: 30.0131
+    longitude: 31.2089
+  - name: Aswan
+    latitude: 24.0889
+    longitude: 32.8998
+  - name: Hurghada
+    latitude: 27.2579
+    longitude: 33.8116
