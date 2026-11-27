@@ -1,14 +1,20 @@
 """S3-compatible storage helpers (MinIO locally, real S3 later)."""
 from __future__ import annotations
 
+import io
 import json
 from datetime import datetime, timezone
 from typing import Any, Protocol
 
 import boto3
+import pyarrow as pa
+import pyarrow.parquet as pq
 from botocore.config import Config
 
 from .settings import Settings
+
+PARQUET_PREFIX = "parquet/"
+PARTITION_FIELD = "city"
 
 
 class S3Client(Protocol):
@@ -43,4 +49,21 @@ def write_jsonl(client: S3Client, bucket: str, key: str, rows: list[dict[str, An
     """Write one batch as a single newline-delimited JSON object."""
     body = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows)
     client.put_object(Bucket=bucket, Key=key, Body=body.encode("utf-8"))
+    return len(rows)
+
+
+def parquet_object_key(city: str, filename: str) -> str:
+    """Build a city-partitioned key: parquet/city=<city>/<file>."""
+    return f"{PARQUET_PREFIX}{PARTITION_FIELD}={city}/{filename}"
+
+
+def write_parquet(client: S3Client, bucket: str, key: str, rows: list[dict[str, Any]]) -> int:
+    """Write one batch as Parquet, leaving the city partition column out of the data."""
+    data = [
+        {name: value for name, value in row.items() if name != PARTITION_FIELD}
+        for row in rows
+    ]
+    buffer = io.BytesIO()
+    pq.write_table(pa.Table.from_pylist(data), buffer)
+    client.put_object(Bucket=bucket, Key=key, Body=buffer.getvalue())
     return len(rows)

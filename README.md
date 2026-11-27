@@ -14,6 +14,8 @@ Kafka topic. A Python consumer writes those records to S3 as Hive-partitioned JS
 weather/city=<city>/date=<YYYY-MM-DD>/hour=<HH>/<timestamp>.jsonl
 ```
 
+The same batches are also written as Parquet in the same bucket at `parquet/city=<city>/<timestamp>.parquet`.
+
 Each line holds `city`, coordinates, temperature, humidity, wind, precipitation, observation time
 and ingestion time (UTC ISO-8601). The bucket must already exist; the consumer only calls
 `put_object` and never creates buckets.
@@ -105,6 +107,5 @@ from the table schema so that queries see a single `city` column.
 
 Ideas for extending this portfolio project (not yet implemented):
 
-- Convert the stored JSONL files to Parquet for cheaper Athena scans.
 - Define the infrastructure as code.
 - Run the pipeline on a schedule.

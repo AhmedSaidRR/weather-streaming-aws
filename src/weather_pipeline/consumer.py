@@ -1,4 +1,4 @@
-"""Consume weather messages and write partitioned JSONL batches to object storage."""
+"""Consume weather messages and write partitioned JSONL and Parquet batches to storage."""
 from __future__ import annotations
 
 import json
@@ -11,7 +11,7 @@ from typing import Any
 from kafka import KafkaConsumer
 
 from .settings import Settings, load_settings
-from .storage import make_client, object_key, write_jsonl
+from .storage import make_client, object_key, parquet_object_key, write_jsonl, write_parquet
 
 log = logging.getLogger("weather.consumer")
 REQUIRED_FIELDS = (
@@ -92,11 +92,15 @@ def main() -> None:
                     groups[(message["city"], message["observed_at"])].append(message)
 
             filename = f"{datetime.now(timezone.utc):%Y%m%dT%H%M%S%fZ}.jsonl"
+            parquet_filename = filename.replace(".jsonl", ".parquet")
             try:
                 for (city, observed_at), rows in groups.items():
                     key = object_key(city, observed_at, filename)
                     count = write_jsonl(client, settings.bucket, key, rows)
                     log.info("wrote %d rows to s3://%s/%s", count, settings.bucket, key)
+                    parquet_key = parquet_object_key(city, parquet_filename)
+                    count = write_parquet(client, settings.bucket, parquet_key, rows)
+                    log.info("wrote %d rows to s3://%s/%s", count, settings.bucket, parquet_key)
             except Exception:
                 log.exception("storage write failed; offsets not committed (restart to retry)")
                 break

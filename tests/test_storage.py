@@ -1,10 +1,18 @@
-"""Offline tests for partition paths and JSONL writing (no real S3 needed)."""
+"""Offline tests for partition paths, JSONL and Parquet writing (no real S3 needed)."""
 from __future__ import annotations
 
+import io
 import json
 from typing import Any
 
-from weather_pipeline.storage import object_key, write_jsonl
+import pyarrow.parquet as pq
+
+from weather_pipeline.storage import (
+    object_key,
+    parquet_object_key,
+    write_jsonl,
+    write_parquet,
+)
 
 
 class FakeS3Client:
@@ -43,3 +51,24 @@ def test_write_jsonl_writes_single_object_with_one_line_per_row() -> None:
     assert call["Key"] == "weather/city=Cairo/a.jsonl"
     lines = call["Body"].decode("utf-8").splitlines()
     assert [json.loads(line) for line in lines] == rows
+
+
+def test_parquet_object_key_uses_city_partition() -> None:
+    assert parquet_object_key("Cairo", "a.parquet") == "parquet/city=Cairo/a.parquet"
+
+
+def test_write_parquet_writes_parquet_without_partition_column() -> None:
+    client = FakeS3Client()
+    rows = [{"city": "Cairo", "temperature_c": 20.7}, {"city": "Cairo", "temperature_c": 21.1}]
+    count = write_parquet(client, "weather-raw", "parquet/city=Cairo/a.parquet", rows)
+
+    assert count == 2
+    assert len(client.calls) == 1
+    call = client.calls[0]
+    assert call["Bucket"] == "weather-raw"
+    assert call["Key"] == "parquet/city=Cairo/a.parquet"
+    table = pq.read_table(io.BytesIO(call["Body"]))
+    assert table.to_pylist() == [
+        {"temperature_c": 20.7},
+        {"temperature_c": 21.1},
+    ]
