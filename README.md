@@ -17,8 +17,7 @@ weather/city=<city>/date=<YYYY-MM-DD>/hour=<HH>/<timestamp>.jsonl
 The same batches are also written as Parquet in the same bucket at `parquet/city=<city>/<timestamp>.parquet`, verified with a smoke test writing to the `smoke-test/` prefix.
 
 Each line holds `city`, coordinates, temperature, humidity, wind, precipitation, observation time
-and ingestion time (UTC ISO-8601). The bucket must already exist; the consumer only calls
-`put_object` and never creates buckets.
+and ingestion time (UTC ISO-8601). The consumer writes to the S3 bucket with `put_object`.
 
 ## Architecture
 
@@ -41,6 +40,7 @@ flowchart LR
 - **AWS Glue Crawler + Data Catalog** — crawls the `weather/` prefix and registers the `weather`
   table in the `weather_db` database.
 - **Athena** — SQL queries over the Data Catalog table.
+- **Terraform** - the S3 bucket, the Glue database and the Glue crawler are managed as code in `terraform/` (adopted with `import` blocks).
 
 ## Run locally
 
@@ -59,8 +59,8 @@ python -m weather_pipeline.producer  python -m weather_pipeline.consumer
 On macOS/Linux use `source .venv/bin/activate` and `export PYTHONPATH=src`.
 
 Configuration lives in `.env` (loaded via `python-dotenv`); `.env.example` contains placeholders
-only. **Never commit secrets** — `.env` is gitignored, credentials are not printed by the code,
-and there is no secrets manager in this project. Set `S3_ENDPOINT_URL=http://localhost:9000` for
+only. **Never commit secrets** — `.env` is gitignored, credentials are not printed by the code. Set
+`S3_ENDPOINT_URL=http://localhost:9000` for
 local MinIO, or leave it empty to use real AWS S3 with `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY`
 and `S3_SECRET_KEY`. Stop the two Python processes with Ctrl+C and run `docker compose down`
 when finished. The offline tests are `python -m pytest -q`.
@@ -103,9 +103,17 @@ The Glue-crawled table initially had a duplicate `city` column in addition to th
 Because `city` is already a partition key, the duplicate non-partition `city` column was removed
 from the table schema so that queries see a single `city` column.
 
-## Next steps
+## Infrastructure as code
 
-Ideas for extending this portfolio project (not yet implemented):
+The AWS resources are managed with Terraform in `terraform/`. The existing S3 bucket, the Glue
+database `weather_db` and the Glue crawler `weather-crawler` were adopted with `import` blocks,
+so nothing was recreated. terraform apply has been run and imported all three (3 imported, 0
+added, 0 changed, 0 destroyed). The crawler's IAM role is read through a data
+source, `prevent_destroy` is set on every adopted resource, and state files and `.terraform/` are
+gitignored.
 
-- Define the infrastructure as code.
-- Run the pipeline on a schedule.
+```powershell
+cd terraform
+terraform init
+terraform plan
+```
