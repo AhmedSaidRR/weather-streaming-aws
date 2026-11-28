@@ -14,7 +14,7 @@ Kafka topic. A Python consumer writes those records to S3 as Hive-partitioned JS
 weather/city=<city>/date=<YYYY-MM-DD>/hour=<HH>/<timestamp>.jsonl
 ```
 
-The same batches are also written as Parquet in the same bucket at `parquet/city=<city>/<timestamp>.parquet`.
+The same batches are also written as Parquet in the same bucket at `parquet/city=<city>/<timestamp>.parquet`, verified with a smoke test writing to the `smoke-test/` prefix.
 
 Each line holds `city`, coordinates, temperature, humidity, wind, precipitation, observation time
 and ingestion time (UTC ISO-8601). The bucket must already exist; the consumer only calls

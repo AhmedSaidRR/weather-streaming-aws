@@ -44,6 +44,17 @@ interval. Transient Kafka startup messages (`Topic weather.raw not found in clus
 `NotCoordinatorError`) resolved once the topic was created; there were no S3 write failures and
 no dead-lettered messages.
 
+### Parquet on S3 smoke test
+
+Run on 2026-11-28 with `PYTHONPATH=src python scripts/smoke_parquet_s3.py`. Bucket
+`ahmed-weather-raw-2026`, region `eu-north-1`, key
+`smoke-test/city=Cairo/smoke_20261128T173747010670Z.parquet`. The script wrote 3 fake Cairo
+rows with `write_parquet`, read the object back with `get_object` and
+`pyarrow.parquet.read_table`, and checked the row count, columns and `temperature_c` values:
+3 rows, 8 columns (`city` omitted as designed), matching temperatures. Result:
+**SMOKE TEST PASSED** (exit code 0); the object was left in place. The offline test in
+`tests/test_smoke_script.py` passed as part of `python -m pytest -q` (9 tests).
+
 **Cost safety:** keep the poll interval low (30 during verification, 60 by default), use a
 least-privilege IAM user scoped to the single bucket, set a billing budget/alarm before creating
 resources, do not start the MinIO services for the AWS run, and stop the producer/consumer and
