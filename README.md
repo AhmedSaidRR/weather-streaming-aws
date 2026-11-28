@@ -40,7 +40,7 @@ flowchart LR
 - **AWS Glue Crawler + Data Catalog** — crawls the `weather/` prefix and registers the `weather`
   table in the `weather_db` database.
 - **Athena** — SQL queries over the Data Catalog table.
-- **Terraform** - the S3 bucket, the Glue database and the Glue crawler are managed as code in `terraform/` (adopted with `import` blocks).
+- **Terraform** — the S3 bucket, the Glue database and the Glue crawler are managed as code in `terraform/` (adopted with `import` blocks).
 
 ## Run locally
 
