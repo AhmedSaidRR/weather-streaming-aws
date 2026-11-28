@@ -22,3 +22,12 @@ data/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+generated.tf
+tfplan
+*.tfplan
